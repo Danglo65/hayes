@@ -1,0 +1,104 @@
+<!-- public/scan-more.html -->
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Scan Inventory Items</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body { font-family: Arial; padding: 20px; text-align: center; max-width: 600px; margin: 0 auto; }
+    h1 { color: #333; }
+    .instructions { background-color: #f8f9fa; padding: 15px; border-radius: 5px; margin: 20px 0; }
+    .po-info { font-size: 18px; margin: 20px 0; color: #2196F3; }
+    .scan-count { font-size: 16px; margin: 10px 0; }
+    .btn { padding: 12px 24px; margin: 10px; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; }
+    .complete { background-color: #2196F3; color: white; }
+    .item-list { text-align: left; margin: 20px 0; max-height: 300px; overflow-y: auto; }
+    .item { padding: 10px; border-bottom: 1px solid #eee; }
+  </style>
+</head>
+<body>
+  <h1>Scan Inventory Items</h1>
+  
+  <div class="instructions">
+    <p><strong>Instructions:</strong> Use your phone's camera to scan each item's QR code.</p>
+    <p>The app will automatically record each scan and associate it with the current purchase order.</p>
+  </div>
+  
+  <div class="po-info" id="poInfo">Loading Purchase Order information...</div>
+  <div class="scan-count" id="scanCount">Items scanned: 0</div>
+  
+  <div class="item-list" id="itemList">
+    <!-- Scanned items will appear here -->
+  </div>
+  
+  <button class="btn complete" onclick="completePO()">Complete Purchase Order</button>
+  
+  <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const poId = urlParams.get('po') || 'default';
+    let scannedItems = [];
+    
+    document.getElementById('poInfo').textContent = `Purchase Order: ${poId}`;
+    
+    // Function to load already scanned items
+    function loadScannedItems() {
+      fetch(`/items?po=${poId}`)
+        .then(response => response.json())
+        .then(data => {
+          scannedItems = data.items;
+          updateItemList();
+          document.getElementById('scanCount').textContent = `Items scanned: ${scannedItems.length}`;
+        })
+        .catch(err => {
+          console.error('Error loading scanned items:', err);
+        });
+    }
+    
+    // Update the UI with scanned items
+    function updateItemList() {
+      const itemList = document.getElementById('itemList');
+      itemList.innerHTML = '';
+      
+      if (scannedItems.length === 0) {
+        itemList.innerHTML = '<p>No items scanned yet.</p>';
+        return;
+      }
+      
+      scannedItems.forEach(item => {
+        const itemDiv = document.createElement('div');
+        itemDiv.className = 'item';
+        itemDiv.innerHTML = `<strong>${item.itemId}</strong> - ${item.name} (Scanned: ${new Date(item.scannedAt).toLocaleTimeString()})`;
+        itemList.appendChild(itemDiv);
+      });
+    }
+    
+    // Complete the purchase order
+    function completePO() {
+      if (scannedItems.length === 0) {
+        alert('No items scanned. Please scan at least one item.');
+        return;
+      }
+      
+      if (confirm(`Complete purchase order ${poId} with ${scannedItems.length} items?`)) {
+        fetch('/complete-po', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ poId: poId })
+        })
+        .then(response => response.json())
+        .then(data => {
+          alert('Purchase Order Completed!');
+          window.location.href = '/';
+        })
+        .catch(err => {
+          console.error(err);
+          alert('Error completing purchase order');
+        });
+      }
+    }
+    
+    // Load scanned items when page loads
+    loadScannedItems();
+  </script>
+</body>
+</html>
